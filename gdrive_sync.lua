@@ -7,19 +7,21 @@ local M = {}
 ---
 --- Protocol (same as SyncService):
 ---   local_file   = the current annotations JSON
----   cached_file  = local_file .. ".sync"  (snapshot from last upload)
----   income_file  = local_file .. ".temp"  (downloaded from GDrive, deleted after merge)
+---   cached_file  = destination-specific snapshot from last upload
+---   income_file  = temporary download, deleted after merge
 ---
 --- @param network      the network module (already required)
 --- @param token        GDrive access token
 --- @param local_file   path to the local JSON annotations file
 --- @param remote_name  filename on GDrive (e.g., "{hash}.json")
 --- @param folder_id    GDrive folder ID for annotations
+--- @param cache_key    filesystem-safe account and destination identifier
 --- @param sync_cb      function(local_file, cached_file, income_file) → true on success
 --- @return boolean success
-function M.sync(network, token, local_file, remote_name, folder_id, sync_cb)
-    local cached_file = local_file .. ".sync"
-    local income_file = local_file .. ".temp"
+function M.sync(network, token, local_file, remote_name, folder_id, cache_key, sync_cb)
+    local scoped_path = local_file .. "." .. cache_key
+    local cached_file = scoped_path .. ".sync"
+    local income_file = scoped_path .. ".temp"
 
     os.remove(income_file)
     local remote_file = network.findFile(token, remote_name, folder_id)
@@ -27,8 +29,8 @@ function M.sync(network, token, local_file, remote_name, folder_id, sync_cb)
         network.downloadFileSync(token, remote_file.id, income_file)
     end
 
-    local ok, err = pcall(sync_cb, local_file, cached_file, income_file)
-    if not ok then
+    local ok, merged = pcall(sync_cb, local_file, cached_file, income_file)
+    if not ok or not merged then
         os.remove(income_file)
         return false
     end

@@ -17,7 +17,9 @@ jobs:
       - name: Package plugin
         run: |
           mkdir -p gdrive.koplugin
-          cp _meta.lua main.lua annotations.lua gdrive_sync.lua network.lua progress.lua utils.lua gdrive.koplugin/
+          cp _meta.lua main.lua annotations.lua download.lua gdrive_sync.lua \
+            network.lua open_sync.lua profiles.lua progress.lua utils.lua \
+            gdrive.koplugin/
           zip -r gdrive.koplugin.zip gdrive.koplugin/
 
       - name: Create Release
