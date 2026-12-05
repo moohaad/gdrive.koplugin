@@ -142,9 +142,12 @@ function M.get_deleted_annotations(local_map, cached_map, document)
 end
 
 function M.sync_callback(widget, local_file, cached_file, income_file)
-    local local_map = utils.read_json(local_file)
-    local cached_map = utils.read_json(cached_file)
-    local income_map = utils.read_json(income_file)
+    return M.merge_and_apply(widget, utils.read_json(local_file), utils.read_json(cached_file),
+        utils.read_json(income_file), local_file)
+end
+
+--- Merge a live annotation map and stage the exact bytes that will be uploaded.
+function M.merge_and_apply(widget, local_map, cached_map, income_map, output_path)
     local document = widget.ui.document
 
     -- Mark deleted annotations in local_map
@@ -182,6 +185,14 @@ function M.sync_callback(widget, local_file, cached_file, income_file)
         end
     end
 
+    -- Do not apply a result that could not be staged for upload.
+    local content = json.encode(merged)
+    local f = io.open(output_path, "w")
+    if not f then return false end
+    local written = f:write(content)
+    local closed = f:close()
+    if not written or not closed then return false end
+
     -- Write merged annotations back to memory
     if widget and widget.ui and widget.ui.annotation then
         local merged_list = M.map_to_list(merged)
@@ -200,12 +211,6 @@ function M.sync_callback(widget, local_file, cached_file, income_file)
         end
     end
 
-    -- Write merged map to local_file for upload
-    local f = io.open(local_file, "w")
-    if f then
-        f:write(json.encode(merged))
-        f:close()
-    end
     return true
 end
 
